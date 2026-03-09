@@ -1,0 +1,39 @@
+{{- if .Values.gatlingConf.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gatling.fullname" . }}-conf
+  labels:
+    {{- include "gatling.labels" . | nindent 4 }}
+data:
+  gatling.conf: |
+    {{- if .Values.gatlingConf.gatlingConf }}
+{{ .Values.gatlingConf.gatlingConf | indent 4 }}
+    {{- else }}
+    gatling {
+      core {
+        outputDirectoryBaseName = ""
+        runDescription = ""
+        encoding = "utf-8"
+        elFileBodiesCacheMaxCapacity = 200
+        rawFileBodiesCacheMaxCapacity = 200
+        rawFileBodiesInMemoryMaxSize = 1000
+      }
+      http {
+        fetchedCssCacheMaxCapacity = 200
+        fetchedHtmlCacheMaxCapacity = 200
+        perUserCacheMaxCapacity = 200
+        warmUpUrl = ""
+        pooledConnectionIdleTimeout = 60000
+        requestTimeout = 60000
+      }
+      data {
+        writers = [console, file]
+        console {
+          light = false
+          writePeriod = 5
+        }
+      }
+    }
+    {{- end }}
+{{- end }}

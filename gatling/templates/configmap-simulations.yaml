@@ -1,0 +1,50 @@
+{{- if .Values.simulationConfigMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.simulationConfigMap.name }}
+  labels:
+    {{- include "gatling.labels" . | nindent 4 }}
+data:
+  {{- $files := .Files.Glob "simulations/*.scala" }}
+  {{- if $files }}
+  {{- range $path, $content := $files }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+  {{- end }}
+  {{- else }}
+  BasicSimulation.scala: |
+    package simulations
+
+    import io.gatling.core.Predef._
+    import io.gatling.http.Predef._
+    import scala.concurrent.duration._
+
+    class BasicSimulation extends Simulation {
+
+      val httpProtocol = http
+        .baseUrl("http://target-service:8080")
+        .acceptHeader("application/json")
+        .userAgentHeader("Gatling/LoadTest")
+
+      val scn = scenario("Basic Load Test")
+        .exec(
+          http("GET /")
+            .get("/")
+            .check(status.is(200))
+        )
+        .pause(1)
+
+      setUp(
+        scn.inject(
+          rampUsersPerSec(1).to(10).during(30.seconds),
+          constantUsersPerSec(10).during(60.seconds)
+        )
+      ).protocols(httpProtocol)
+        .assertions(
+          global.responseTime.max.lt(5000),
+          global.successfulRequests.percent.gt(95.0)
+        )
+    }
+  {{- end }}
+{{- end }}

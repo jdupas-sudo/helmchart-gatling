@@ -1,0 +1,34 @@
+🚀 Gatling has been deployed!
+
+Simulation: {{ .Values.simulation.className }}
+Runners:    {{ .Values.replicaCount }}
+
+📋 Check the test status:
+  kubectl get jobs -l app.kubernetes.io/instance={{ .Release.Name }}
+
+📜 Stream logs from the runner:
+  kubectl logs -f job/{{ include "gatling.fullname" . }}-run
+
+{{- if .Values.results.enabled }}
+
+📊 Results are persisted to PVC: {{ include "gatling.fullname" . }}-results
+   Copy results locally:
+     POD=$(kubectl get pods -l job-name={{ include "gatling.fullname" . }}-run -o jsonpath='{.items[0].metadata.name}')
+     kubectl cp $POD:/opt/gatling/results ./gatling-results
+{{- end }}
+
+{{- if .Values.reportServer.enabled }}
+
+🌐 HTML Report Server:
+{{- if eq .Values.reportServer.service.type "NodePort" }}
+   Open http://localhost:{{ .Values.reportServer.service.nodePort }} in your browser
+{{- else }}
+   kubectl port-forward svc/{{ include "gatling.fullname" . }}-report {{ .Values.reportServer.port }}:{{ .Values.reportServer.port }}
+   Then open http://localhost:{{ .Values.reportServer.port }}
+{{- end }}
+{{- end }}
+
+🔁 To re-run with different parameters:
+  helm upgrade {{ .Release.Name }} ./gatling \
+    --set simulation.className=simulations.YourSimulation \
+    --set replicaCount=3

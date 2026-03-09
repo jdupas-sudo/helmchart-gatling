@@ -1,0 +1,95 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "gatling.fullname" . }}-run
+  labels:
+    {{- include "gatling.labels" . | nindent 4 }}
+    {{- with .Values.podLabels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  annotations:
+    # Allow helm upgrade to replace completed jobs
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  parallelism: {{ .Values.replicaCount }}
+  completions: {{ .Values.replicaCount }}
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "gatling.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "gatling.serviceAccountName" . }}
+      restartPolicy: Never
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: gatling
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: JAVA_OPTS
+              value: "{{ .Values.simulation.jvmOpts }}"
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Copy mounted simulations into Gatling's user-files directory
+              {{- if .Values.simulationConfigMap.enabled }}
+              cp /opt/gatling-simulations/*.scala /opt/gatling/user-files/simulations/ 2>/dev/null || true
+              {{- end }}
+              # Run the simulation
+              /opt/gatling/bin/gatling.sh \
+                --simulation {{ .Values.simulation.className }} \
+                --results-folder /opt/gatling/results \
+                {{ .Values.simulation.extraOpts }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- if .Values.simulationConfigMap.enabled }}
+            - name: simulations
+              mountPath: /opt/gatling-simulations
+            {{- end }}
+            {{- if .Values.results.enabled }}
+            - name: results
+              mountPath: /opt/gatling/results
+            {{- end }}
+            {{- if .Values.gatlingConf.enabled }}
+            - name: gatling-conf
+              mountPath: /opt/gatling/conf/gatling.conf
+              subPath: gatling.conf
+            {{- end }}
+      volumes:
+        {{- if .Values.simulationConfigMap.enabled }}
+        - name: simulations
+          configMap:
+            name: {{ .Values.simulationConfigMap.name }}
+        {{- end }}
+        {{- if .Values.results.enabled }}
+        - name: results
+          persistentVolumeClaim:
+            claimName: {{ include "gatling.fullname" . }}-results
+        {{- end }}
+        {{- if .Values.gatlingConf.enabled }}
+        - name: gatling-conf
+          configMap:
+            name: {{ include "gatling.fullname" . }}-conf
+        {{- end }}

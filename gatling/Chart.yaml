@@ -1,0 +1,13 @@
+apiVersion: v2
+name: gatling
+description: A Helm chart for running Gatling load tests on Kubernetes
+type: application
+version: 1.0.0
+appVersion: "3.10.3"
+keywords:
+  - gatling
+  - load-testing
+  - performance
+maintainers:
+  - name: your-name
+    email: your-email@example.com

@@ -1,0 +1,55 @@
+{{- if .Values.reportServer.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "gatling.fullname" . }}-report
+  labels:
+    {{- include "gatling.labels" . | nindent 4 }}
+    app.kubernetes.io/component: report-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "gatling.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: report-server
+  template:
+    metadata:
+      labels:
+        {{- include "gatling.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: report-server
+    spec:
+      containers:
+        - name: nginx
+          image: {{ .Values.reportServer.image }}
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: results
+              mountPath: /usr/share/nginx/html
+              readOnly: true
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: {{ include "gatling.fullname" . }}-results
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "gatling.fullname" . }}-report
+  labels:
+    {{- include "gatling.labels" . | nindent 4 }}
+    app.kubernetes.io/component: report-server
+spec:
+  type: {{ .Values.reportServer.service.type }}
+  ports:
+    - port: {{ .Values.reportServer.port }}
+      targetPort: 80
+      {{- if and (eq .Values.reportServer.service.type "NodePort") .Values.reportServer.service.nodePort }}
+      nodePort: {{ .Values.reportServer.service.nodePort }}
+      {{- end }}
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "gatling.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: report-server
+{{- end }}

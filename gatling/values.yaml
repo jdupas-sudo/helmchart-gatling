@@ -1,0 +1,75 @@
+# -- Gatling Helm Chart Values --
+
+# Gatling image configuration
+image:
+  repository: denvazh/gatling    # Popular community Gatling image
+  tag: "3.10.3"
+  pullPolicy: IfNotPresent
+
+# imagePullSecrets: []
+
+# Number of Gatling runner pods (for distributed load generation)
+replicaCount: 1
+
+# Simulation to run
+simulation:
+  # Fully qualified class name of the simulation
+  className: "simulations.BasicSimulation"
+  # Extra JVM options passed to Gatling
+  jvmOpts: "-Xms256m -Xmx512m"
+  # Extra Gatling options (e.g. --run-description "my test")
+  extraOpts: ""
+
+# Resource limits for each runner pod
+resources:
+  requests:
+    cpu: "250m"
+    memory: "256Mi"
+  limits:
+    cpu: "1000m"
+    memory: "1Gi"
+
+# Mount simulations from a ConfigMap
+# If enabled, the chart creates a ConfigMap from files in simulations/
+simulationConfigMap:
+  enabled: true
+  name: "gatling-simulations"
+
+# Mount custom Gatling configuration (gatling.conf, logback.xml)
+gatlingConf:
+  enabled: false
+  # Override gatling.conf contents:
+  # gatlingConf: |
+  #   gatling { ... }
+
+# Results persistence
+results:
+  enabled: true
+  # Use a PVC to persist HTML reports
+  storageClass: ""       # Leave empty for default StorageClass
+  size: "2Gi"
+  accessMode: ReadWriteOnce
+
+# Node selector, tolerations, affinity
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod annotations & labels
+podAnnotations: {}
+podLabels: {}
+
+# Optional: expose Gatling results via an nginx sidecar
+reportServer:
+  enabled: false
+  image: nginx:alpine
+  port: 8080
+  service:
+    type: NodePort
+    nodePort: 30080
